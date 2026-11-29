@@ -9,6 +9,8 @@ cron コンテナが定期的に実行する（docker/cron/crontab）。ホス�
 - 0.x: 互換が「1つ前の版」までなので、公開されている版を1つずつ順に上げる。
 - 下げない。latest・0・0.3 のような浮動タグと、接尾辞付きの版（1.0.0-RC1・フォーク等）へは
   上げない。ただし手で接尾辞付きの版へ上げたあとは、それより新しい正式版へ上げる。
+  上げ先にする接尾辞は環境変数 AUTO_UPDATE_SUFFIX_REGEX（正規表現。既定 ^$ = 接尾辞なしのみ。
+  接尾辞の無い版は空文字として照合する）で変えられる。
 
 版の順序: 数値部分が同じなら、接尾辞の無い版が最も新しい。接尾辞どうしは、末尾の数字を
 切り出した残りを大文字小文字を区別せずに昇順で比べ、残りが同じなら数字の無いものを最も古く、
@@ -141,8 +143,11 @@ def ghcr_versions() -> list:
             # 続きがあれば Link: </v2/...?last=...>; rel="next"
             m = re.search(r'<([^>]+)>;\s*rel="next"', r.headers.get("Link", ""))
             url = urllib.parse.urljoin(url, m.group(1)) if m else None
-    # 接尾辞付きの版（試験版・フォーク）へは自動で上げない。
-    return sorted({v for v in map(parse, tags) if v and v.release})
+    # 接尾辞が AUTO_UPDATE_SUFFIX_REGEX（既定 ^$ = 接尾辞なし）に合う版だけを上げ先にする。
+    # 接尾辞の無い版は空文字として照合する。
+    pattern = re.compile(env_value("AUTO_UPDATE_SUFFIX_REGEX") or "^$")
+    return sorted({v for v in map(parse, tags)
+                   if v and pattern.search(SEMVER.match(v.text).group(4) or "")})
 
 
 def compose(*args: str) -> list:
